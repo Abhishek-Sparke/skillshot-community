@@ -24,7 +24,10 @@ export async function GET() {
       LIMIT 1
     `);
     if (!fallbackRows.length) {
-      return NextResponse.json({ challenge: null, submissions: [] });
+      return NextResponse.json(
+        { challenge: null, submissions: [] },
+        { headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' } }
+      );
     }
     challengeRows.push(fallbackRows[0]);
   }
@@ -74,5 +77,7 @@ export async function GET() {
       reactionCount: Number(row.reaction_count || 0),
       imageUrl: `/api/images/${row.id}?variant=thumbnail`,
     })),
+  }, {
+    headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' },
   });
 }

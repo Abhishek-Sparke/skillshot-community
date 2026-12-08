@@ -53,21 +53,28 @@ export default async function RootLayout({
   const viewer = process.env.DATABASE_URL ? await getPrincipal() : null;
   const saved = (viewer?.profile.preferences as { theme?: Theme } | undefined)?.theme;
   const accountTheme = saved && THEMES.includes(saved) ? saved : null;
+  const signedIn = Boolean(viewer);
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,700&family=Inter:wght@400;500;600;700&display=swap"
+        />
         <link rel="icon" href="/favicon.ico" sizes="any" />
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <script dangerouslySetInnerHTML={{ __html: `(()=>{let t=${JSON.stringify(accountTheme)};if(!t){t='system';try{t=localStorage.getItem('skillshot-theme')||t}catch{}}if(!['light','dark','system','halloween','cyberpunk'].includes(t))t='system';document.documentElement.dataset.preference=t;document.documentElement.dataset.theme=t==='halloween'?'halloween':(t==='cyberpunk'?'cyberpunk':(t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'))})()` }} />
       </head>
       <body>
-        <ThemeController />
+        <ThemeController signedIn={signedIn} hasAccountTheme={Boolean(accountTheme)} />
         <PullToRefresh />
         <KeyboardShortcuts />
         <CommandPalette />
         {children}
-        <MobileDock />
+        <MobileDock signedIn={signedIn} />
       </body>
     </html>
   );

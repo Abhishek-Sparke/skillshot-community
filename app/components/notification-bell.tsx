@@ -3,38 +3,84 @@
 import { useEffect, useState, useRef } from 'react';
 import NotificationDropdown from './notification-dropdown';
 
+type UnreadListener = (count: number) => void;
+const bellListeners = new Set<UnreadListener>();
+let sharedUnread: number | null = null;
+let bellTimer: ReturnType<typeof setInterval> | null = null;
+let bellInflight: Promise<void> | null = null;
+let bellEventsBound = false;
+
+async function fetchSharedUnread(force = false) {
+  if (!force && typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+  if (bellInflight) return bellInflight;
+
+  bellInflight = (async () => {
+    try {
+      const response = await fetch('/api/notifications', { credentials: 'same-origin', cache: 'no-store' });
+      if (!response.ok) return;
+      const data = await response.json();
+      if (typeof data.unread === 'number') {
+        sharedUnread = data.unread;
+        for (const listener of bellListeners) {
+          listener(data.unread);
+        }
+      }
+    } catch {
+      // Silently ignore network interruptions
+    } finally {
+      bellInflight = null;
+    }
+  })();
+
+  return bellInflight;
+}
+
+const onBellFocus = () => { void fetchSharedUnread(); };
+const onBellUpdated = () => { void fetchSharedUnread(true); };
+const onBellVisibility = () => {
+  if (document.visibilityState === 'visible') void fetchSharedUnread();
+};
+
+function subscribeSharedUnread(listener: UnreadListener) {
+  bellListeners.add(listener);
+  if (sharedUnread !== null) {
+    listener(sharedUnread);
+  }
+  if (!bellTimer) {
+    void fetchSharedUnread();
+    bellTimer = setInterval(() => { void fetchSharedUnread(); }, 30_000);
+  }
+  if (!bellEventsBound && typeof window !== 'undefined') {
+    window.addEventListener('focus', onBellFocus);
+    window.addEventListener('notifications:updated', onBellUpdated);
+    document.addEventListener('visibilitychange', onBellVisibility);
+    bellEventsBound = true;
+  }
+
+  return () => {
+    bellListeners.delete(listener);
+    if (bellListeners.size === 0) {
+      if (bellTimer) {
+        clearInterval(bellTimer);
+        bellTimer = null;
+      }
+      if (bellEventsBound && typeof window !== 'undefined') {
+        window.removeEventListener('focus', onBellFocus);
+        window.removeEventListener('notifications:updated', onBellUpdated);
+        document.removeEventListener('visibilitychange', onBellVisibility);
+        bellEventsBound = false;
+      }
+    }
+  };
+}
+
 export default function NotificationBell({ initialUnread = 0 }: { initialUnread?: number }) {
-  const [unread, setUnread] = useState(initialUnread);
+  const [unread, setUnread] = useState(sharedUnread ?? initialUnread);
   const [isOpen, setIsOpen] = useState(false);
   const bellRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    let active = true;
-    const fetchUnread = async () => {
-      try {
-        const response = await fetch('/api/notifications', { credentials: 'same-origin', cache: 'no-store' });
-        if (!response.ok) return;
-        const data = await response.json();
-        if (active && typeof data.unread === 'number') {
-          setUnread(data.unread);
-        }
-      } catch {
-        // Silently ignore network interruptions
-      }
-    };
-
-    fetchUnread();
-    const interval = setInterval(fetchUnread, 30_000);
-    const handleUpdate = () => { fetchUnread(); };
-    window.addEventListener('focus', fetchUnread);
-    window.addEventListener('notifications:updated', handleUpdate);
-
-    return () => {
-      active = false;
-      clearInterval(interval);
-      window.removeEventListener('focus', fetchUnread);
-      window.removeEventListener('notifications:updated', handleUpdate);
-    };
+    return subscribeSharedUnread(setUnread);
   }, []);
 
   useEffect(() => {

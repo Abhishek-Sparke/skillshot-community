@@ -5,6 +5,8 @@ import { useEffect, useState, useRef } from 'react';
 export default function PullToRefresh() {
   const [pullDistance, setPullDistance] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
+  const pullDistanceRef = useRef(0);
+  const refreshingRef = useRef(false);
   const touchStartY = useRef(0);
   const isPulling = useRef(false);
 
@@ -12,8 +14,13 @@ export default function PullToRefresh() {
     // Only active on touch devices
     if (typeof window === 'undefined' || !('ontouchstart' in window)) return;
 
+    const updatePull = (value: number) => {
+      pullDistanceRef.current = value;
+      setPullDistance(value);
+    };
+
     const onTouchStart = (e: TouchEvent) => {
-      if (window.scrollY <= 0 && !refreshing) {
+      if (window.scrollY <= 0 && !refreshingRef.current) {
         touchStartY.current = e.touches[0].clientY;
         isPulling.current = true;
       } else {
@@ -22,10 +29,10 @@ export default function PullToRefresh() {
     };
 
     const onTouchMove = (e: TouchEvent) => {
-      if (!isPulling.current || refreshing) return;
+      if (!isPulling.current || refreshingRef.current) return;
       if (window.scrollY > 0) {
         isPulling.current = false;
-        setPullDistance(0);
+        updatePull(0);
         return;
       }
       const currentY = e.touches[0].clientY;
@@ -33,24 +40,25 @@ export default function PullToRefresh() {
       if (diff > 0) {
         // Damped pull distance maxing at 64px
         const damped = Math.min(64, Math.pow(diff, 0.85));
-        setPullDistance(damped);
-      } else {
-        setPullDistance(0);
+        updatePull(damped);
+      } else if (pullDistanceRef.current !== 0) {
+        updatePull(0);
       }
     };
 
     const onTouchEnd = () => {
-      if (!isPulling.current || refreshing) return;
+      if (!isPulling.current || refreshingRef.current) return;
       isPulling.current = false;
-      if (pullDistance > 45) {
+      if (pullDistanceRef.current > 45) {
+        refreshingRef.current = true;
         setRefreshing(true);
-        setPullDistance(36);
+        updatePull(36);
         // Trigger subtle page refresh
         setTimeout(() => {
           window.location.reload();
         }, 600);
-      } else {
-        setPullDistance(0);
+      } else if (pullDistanceRef.current !== 0) {
+        updatePull(0);
       }
     };
 
@@ -63,7 +71,7 @@ export default function PullToRefresh() {
       window.removeEventListener('touchmove', onTouchMove);
       window.removeEventListener('touchend', onTouchEnd);
     };
-  }, [pullDistance, refreshing]);
+  }, []);
 
   if (pullDistance <= 0 && !refreshing) return null;
 

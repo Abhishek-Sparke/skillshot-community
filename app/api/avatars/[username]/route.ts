@@ -6,8 +6,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ user
   const { username } = await params;
   const rows = await (await getReadyDb()).query(`SELECT avatar_url,avatar_type FROM users WHERE lower(username)=lower($1) AND status='ACTIVE' AND profile_status='VISIBLE' LIMIT 1`, [username]);
   if (!rows.length || !rows[0].avatar_url) return new Response('Avatar not found', { status: 404 });
+  const versioned = new URL(request.url).searchParams.has('v');
+  const cacheControl = versioned ? 'public, max-age=86400, immutable' : 'public, max-age=300, stale-while-revalidate=3600';
   const etag = '"' + createHash('sha256').update(String(rows[0].avatar_url)).digest('hex') + '"';
-  if (request.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers: { ETag: etag, 'Cache-Control': 'private, no-cache' } });
+  if (request.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers: { ETag: etag, 'Cache-Control': cacheControl } });
   try {
     const result = await get(String(rows[0].avatar_url), { access: 'private' });
     if (result?.statusCode !== 200) return new Response('Avatar not found', { status: 404 });
@@ -18,7 +20,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ user
       'Content-Type': contentType,
       ETag: etag,
       'Content-Length': String(result.blob.size),
-      'Cache-Control': 'private, no-cache',
+      'Cache-Control': cacheControl,
       'Content-Disposition': 'inline',
       'X-Content-Type-Options': 'nosniff',
     } });

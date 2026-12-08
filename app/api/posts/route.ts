@@ -16,7 +16,6 @@ async function recordUpload(userId:string,outcome:string,bytes:number,reason?:st
 function errorResponse(code:string,status:number){return Response.json({error:publicUploadMessage(code),code},{status})}
 
 export async function GET(request: Request) {
-  const user = await getChatGPTUser();
   const url = new URL(request.url);
   const mine = url.searchParams.get('mine') === '1';
   const saved = url.searchParams.get('saved') === '1';
@@ -27,10 +26,10 @@ export async function GET(request: Request) {
   const category = categories.has(String(url.searchParams.get('category'))) ? String(url.searchParams.get('category')) : null;
   const limit = pageSize(url.searchParams.get('limit'));
   const cursor = decodeCursor(url.searchParams.get('cursor'));
+  const [user, sql] = await Promise.all([getChatGPTUser(), getReadyDb()]);
   if (mine && !user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
   if (saved && !user) return Response.json({ error: 'Sign in to see saved Skillshots.' }, { status: 401 });
   if (following && !user) return Response.json({ error: 'Sign in to see creators you follow.' }, { status: 401 });
-  const sql = await getReadyDb();
   const rows = await sql.query(`
     SELECT p.id, p.user_id, p.title, p.description, p.tags, p.skills, p.category, p.capture_specs, p.created_at,p.image_width,p.image_height,p.image_type,
       u.display_name, u.username, u.email, u.role, u.avatar_url, u.creator_rank,
@@ -60,6 +59,7 @@ export async function GET(request: Request) {
   `, [mine ? user!.userId : null, requestedUsername, likedByUsername, following, user?.userId ?? '', category, sort === 'trending' ? null : cursor.date, sort === 'trending' ? '' : cursor.id, sort, limit + 1, user?.userId ?? '', saved ? user!.userId : null]);
   const hasMore = rows.length > limit;
   const visibleRows = hasMore ? rows.slice(0, limit) : rows;
+  const isPublicCacheable = !user && !mine && !saved && !following;
   return Response.json({ posts: visibleRows.map(row => ({
     id: row.id, title: row.title, description: row.description,
     tags: Array.isArray(row.tags) ? row.tags : [], author: row.display_name,
@@ -77,7 +77,9 @@ export async function GET(request: Request) {
     isOwner: user?.userId === row.user_id, viewerLiked: Boolean(row.viewer_liked), viewerSaved: Boolean(row.viewer_saved),
     captureSpecs: row.capture_specs && typeof row.capture_specs === 'object' ? row.capture_specs : {},
   })), nextCursor: sort === 'latest' && hasMore ? encodeCursor(visibleRows[visibleRows.length - 1]) : null,
-    signedIn: Boolean(user) });
+    signedIn: Boolean(user) }, {
+    headers: { 'Cache-Control': isPublicCacheable ? 'public, s-maxage=15, stale-while-revalidate=60' : 'private, no-store' },
+  });
 }
 
 export const runtime = 'nodejs';

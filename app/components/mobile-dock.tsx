@@ -3,31 +3,31 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { subscribeUnreadChat } from '../../lib/unread-chat-store';
 
-export default function MobileDock() {
+export default function MobileDock({ signedIn = false }: { signedIn?: boolean }) {
   const pathname = usePathname();
   const [unreadChat, setUnreadChat] = useState(0);
 
   useEffect(() => {
-    let active = true;
-    async function checkUnread() {
-      try {
-        const res = await fetch('/api/chats/unread', { cache: 'no-store' });
-        if (res.ok) {
-          const data = await res.json();
-          if (active) setUnreadChat(Number(data.unread || 0));
-        }
-      } catch {
-        /* ignore */
-      }
-    }
-    checkUnread();
-    const interval = setInterval(checkUnread, 20000);
-    return () => {
-      active = false;
-      clearInterval(interval);
+    if (!signedIn || typeof window === 'undefined') return;
+    const mobileQuery = window.matchMedia('(max-width: 768px)');
+    let unsubscribe = () => {};
+
+    const sync = () => {
+      unsubscribe();
+      unsubscribe = mobileQuery.matches
+        ? subscribeUnreadChat(setUnreadChat, true)
+        : () => {};
     };
-  }, []);
+
+    sync();
+    mobileQuery.addEventListener('change', sync);
+    return () => {
+      mobileQuery.removeEventListener('change', sync);
+      unsubscribe();
+    };
+  }, [signedIn]);
 
   const isHome = pathname === '/';
   const isCommunity = pathname?.startsWith('/community') || pathname?.startsWith('/shots');

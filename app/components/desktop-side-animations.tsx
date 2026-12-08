@@ -4,16 +4,20 @@ import { useEffect, useRef, useId } from 'react';
 import './desktop-side-animations.css';
 
 export default function DesktopSideAnimations() {
+  const rootRef = useRef<HTMLDivElement>(null);
   const leftTrackRef = useRef<HTMLDivElement>(null);
   const rightTrackRef = useRef<HTMLDivElement>(null);
   const uniqueId = useId();
 
   // Mouse Parallax movement (Subtle, max 8-12px, desktop only, respects reduced-motion)
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || !rootRef.current) return;
 
     const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     if (reducedMotionQuery.matches || window.innerWidth < 1200) {
+      return;
+    }
+    if (window.getComputedStyle(rootRef.current).display === 'none') {
       return;
     }
 
@@ -21,25 +25,22 @@ export default function DesktopSideAnimations() {
     let targetY = 0;
     let currentX = 0;
     let currentY = 0;
-    let animFrameId: number;
-
-    const onMouseMove = (e: MouseEvent) => {
-      const halfW = window.innerWidth / 2;
-      const halfH = window.innerHeight / 2;
-      // Normalized coordinates: -1 to 1
-      targetX = Math.max(-1, Math.min(1, (e.clientX - halfW) / halfW));
-      targetY = Math.max(-1, Math.min(1, (e.clientY - halfH) / halfH));
-    };
-
-    const onMouseLeave = () => {
-      targetX = 0;
-      targetY = 0;
-    };
+    let animFrameId = 0;
 
     const updateParallax = () => {
-      // Smooth lerp dampening
-      currentX += (targetX - currentX) * 0.05;
-      currentY += (targetY - currentY) * 0.05;
+      animFrameId = 0;
+      const dx = targetX - currentX;
+      const dy = targetY - currentY;
+
+      if (Math.abs(dx) < 0.001 && Math.abs(dy) < 0.001) {
+        currentX = targetX;
+        currentY = targetY;
+      } else {
+        // Smooth lerp dampening
+        currentX += dx * 0.05;
+        currentY += dy * 0.05;
+        animFrameId = requestAnimationFrame(updateParallax);
+      }
 
       // Maximum movement: 10px horizontally, 8px vertically in the opposite direction
       const leftMoveX = -currentX * 10;
@@ -56,23 +57,41 @@ export default function DesktopSideAnimations() {
         rightTrackRef.current.style.setProperty('--parallax-x', `${rightMoveX.toFixed(2)}px`);
         rightTrackRef.current.style.setProperty('--parallax-y', `${rightMoveY.toFixed(2)}px`);
       }
+    };
 
-      animFrameId = requestAnimationFrame(updateParallax);
+    const scheduleFrame = () => {
+      if (!animFrameId) {
+        animFrameId = requestAnimationFrame(updateParallax);
+      }
+    };
+
+    const onMouseMove = (e: MouseEvent) => {
+      const halfW = window.innerWidth / 2;
+      const halfH = window.innerHeight / 2;
+      // Normalized coordinates: -1 to 1
+      targetX = Math.max(-1, Math.min(1, (e.clientX - halfW) / halfW));
+      targetY = Math.max(-1, Math.min(1, (e.clientY - halfH) / halfH));
+      scheduleFrame();
+    };
+
+    const onMouseLeave = () => {
+      targetX = 0;
+      targetY = 0;
+      scheduleFrame();
     };
 
     window.addEventListener('mousemove', onMouseMove, { passive: true });
     window.addEventListener('mouseleave', onMouseLeave, { passive: true });
-    animFrameId = requestAnimationFrame(updateParallax);
 
     return () => {
       window.removeEventListener('mousemove', onMouseMove);
       window.removeEventListener('mouseleave', onMouseLeave);
-      cancelAnimationFrame(animFrameId);
+      if (animFrameId) cancelAnimationFrame(animFrameId);
     };
   }, []);
 
   return (
-    <div className="desktopSideDecor" aria-hidden="true" style={{ display: 'none' }}>
+    <div ref={rootRef} className="desktopSideDecor" aria-hidden="true" style={{ display: 'none' }}>
       {/* Left side composition (organic staggered zigzag) */}
       <div className="sideDecorTrack sideDecorLeft" ref={leftTrackRef}>
         <div className="sideDecorItem">

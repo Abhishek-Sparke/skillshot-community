@@ -68,10 +68,11 @@ export default function CommandPalette() {
   useEffect(() => {
     if (!isOpen || !trimmedQuery) return;
     let active = true;
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       setSearching(true);
       try {
-        const res = await fetch(`/api/posts?limit=5&q=${encodeURIComponent(trimmedQuery)}`);
+        const res = await fetch(`/api/posts?limit=5&q=${encodeURIComponent(trimmedQuery)}`, { signal: controller.signal });
         if (res.ok && active) {
           const data = await res.json();
           setPostResults((data.posts || []).map((p: { id: string; title: string; author: string; category: string }) => ({
@@ -89,6 +90,7 @@ export default function CommandPalette() {
     }, 200);
     return () => {
       active = false;
+      controller.abort();
       clearTimeout(timer);
     };
   }, [trimmedQuery, isOpen]);

@@ -141,8 +141,20 @@ export default function ChatClient({ currentUserId }: { currentUserId: string })
 
   useEffect(() => {
     loadConversations();
-    const interval = setInterval(loadConversations, 8000);
-    return () => clearInterval(interval);
+    const poll = () => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        void loadConversations();
+      }
+    };
+    const interval = setInterval(poll, 8000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') void loadConversations();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [loadConversations]);
 
   // Handle targetUser query param (e.g. /chats?user=creator)
@@ -216,11 +228,21 @@ export default function ChatClient({ currentUserId }: { currentUserId: string })
     loadActiveConversation(activeConvId);
     scrollToBottom();
 
-    // Fast polling for active conversation
-    const interval = setInterval(() => {
-      loadActiveConversation(activeConvId);
-    }, 4000);
-    return () => clearInterval(interval);
+    // Fast polling for active conversation (paused when tab is hidden)
+    const pollActive = () => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        void loadActiveConversation(activeConvId);
+      }
+    };
+    const interval = setInterval(pollActive, 4000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') void loadActiveConversation(activeConvId);
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [activeConvId, loadActiveConversation, scrollToBottom]);
 
   // Search users for new chat modal

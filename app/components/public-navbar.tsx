@@ -12,6 +12,7 @@ export default async function PublicNavbar({ returnTo }: { returnTo: string }) {
   const principal = await getPrincipal();
   const isActive = principal?.status === 'ACTIVE';
   return <ResponsiveNavbar
+    signedIn={isActive}
     bell={isActive ? <NotificationBell /> : undefined}
     upload={isActive ? <Link href="/upload" className="navMobileUpload" aria-label="Share a shot" title="Share a shot"><span aria-hidden="true">＋</span></Link> : undefined}
   >

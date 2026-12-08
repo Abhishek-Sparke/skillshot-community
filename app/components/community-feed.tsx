@@ -48,11 +48,11 @@ export default function CommunityFeed({ mine=false,saved=false,username,likedBy,
     search.set('limit',String(limit||18)); return search;
   },[category,likedBy,limit,mine,saved,mode,username]);
 
-  useEffect(()=>{ let active=true;
-    fetch('/api/posts?'+makeSearch()).then(async response=>{ if(!response.ok)throw new Error(response.status===401?(mode==='following'?'Sign in to see creators you follow.':saved?'Sign in to see saved Skillshots.':'Please sign in to see your posts.'):'Could not load Skillshots.'); return response.json(); })
+  useEffect(()=>{ let active=true; const controller=new AbortController();
+    fetch('/api/posts?'+makeSearch(), { signal: controller.signal }).then(async response=>{ if(!response.ok)throw new Error(response.status===401?(mode==='following'?'Sign in to see creators you follow.':saved?'Sign in to see saved Skillshots.':'Please sign in to see your posts.'):'Could not load Skillshots.'); return response.json(); })
       .then(data=>{if(active){setPosts(data.posts??[]);setNextCursor(data.nextCursor??null);setSignedIn(Boolean(data.signedIn));}})
-      .catch(reason=>{if(active){setError(reason.message);setPosts([]);setNextCursor(null);}}).finally(()=>{if(active)setLoading(false);});
-    return()=>{active=false;};
+      .catch(reason=>{if(active&&reason.name!=='AbortError'){setError(reason.message);setPosts([]);setNextCursor(null);}}).finally(()=>{if(active)setLoading(false);});
+    return()=>{active=false;controller.abort();};
   },[makeSearch,mode,saved]);
 
   async function loadMore(){ if(!nextCursor||loadingMore)return; setLoadingMore(true);

@@ -1,5 +1,7 @@
-.publicNavbar{position:sticky;top:0;z-index:50;display:flex;align-items:center;justify-content:space-between;gap:clamp(12px,2vw,28px);height:70px;min-width:0;border-bottom:1px solid var(--line);background:rgba(250,249,247,0.88);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);transition:background-color .2s ease,border-color .2s ease}
+.publicNavbar{position:sticky;top:0;z-index:50;display:flex;align-items:center;justify-content:space-between;gap:clamp(12px,2vw,28px);height:70px;min-width:0;border-bottom:1px solid var(--line);background:var(--surface-glass,rgba(250,249,247,0.88));color:var(--ink);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);transition:background-color .2s ease,border-color .2s ease}
 :root[data-theme=dark] .publicNavbar{background:rgba(14,12,11,0.88);border-color:var(--line)}
+:root[data-theme=halloween] .publicNavbar{background:var(--surface-glass,rgba(22,14,36,0.9));border-color:var(--line)}
+:root[data-theme=cyberpunk] .publicNavbar{background:var(--surface-glass,rgba(15,17,28,0.9));border-color:var(--line)}
 .publicNavbar>.brand{flex:none;white-space:nowrap;display:inline-flex;align-items:center;gap:10px;font-size:19px;font-weight:800;letter-spacing:-.4px;text-decoration:none;color:inherit;transition:transform .15s ease}
 .publicNavbar>.brand:hover{transform:scale(1.02)}
 .publicNavbar>.brand span{display:grid;place-items:center;background:var(--ink);color:#fff;width:30px;height:30px;border-radius:8px;transform:rotate(-4deg);box-shadow:0 2px 6px rgba(0,0,0,0.16);transition:transform .2s ease}
@@ -85,21 +87,21 @@
 
 /* Notification Dropdown Panel */
 .notifDropdownPanel{position:absolute;top:calc(100% + 10px);right:0;width:380px;max-width:calc(100vw - 24px);background:var(--surface,#fff);border:1px solid var(--line,#e2ded6);border-radius:14px;box-shadow:0 16px 40px rgba(0,0,0,0.18),0 4px 12px rgba(0,0,0,0.08);z-index:120;display:flex;flex-direction:column;overflow:hidden;color:var(--ink,#171715);animation:notifDropIn .16s cubic-bezier(0.16,1,0.3,1);text-align:left}
-:root[data-theme=dark] .notifDropdownPanel{background:var(--surface,#181716);border-color:var(--line,#2d2a27);box-shadow:0 16px 40px rgba(0,0,0,0.36),0 4px 12px rgba(0,0,0,0.15);color:var(--ink,#edebe8)}
+:is(:root[data-theme=dark],:root[data-theme=halloween],:root[data-theme=cyberpunk]) .notifDropdownPanel{background:var(--surface,#181716);border-color:var(--line,#2d2a27);box-shadow:0 16px 40px rgba(0,0,0,0.42),0 4px 12px rgba(0,0,0,0.2);color:var(--ink,#edebe8)}
 @keyframes notifDropIn{from{opacity:0;transform:translateY(-6px) scale(0.98)}to{opacity:1;transform:translateY(0) scale(1)}}
 
 /* Tabs Header (Discussion | Post | Support) */
 .notifTabsHeader{display:flex;background:var(--surface-soft,rgba(0,0,0,0.03));border-bottom:1px solid var(--line,#e2ded6);position:relative}
-:root[data-theme=dark] .notifTabsHeader{background:var(--surface-secondary,rgba(0,0,0,0.2));border-bottom-color:var(--line,#2d2a27)}
+:is(:root[data-theme=dark],:root[data-theme=halloween],:root[data-theme=cyberpunk]) .notifTabsHeader{background:var(--surface-soft,rgba(0,0,0,0.2));border-bottom-color:var(--line,#2d2a27)}
 .notifTabBtn{flex:1;padding:12px 6px;background:transparent;border:0;border-bottom:3px solid transparent;font-family:inherit;font-size:13.5px;font-weight:600;color:var(--muted,#8c8880);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all .15s ease}
 .notifTabBtn:hover{color:var(--ink,#171715);background:rgba(0,0,0,0.02)}
-:root[data-theme=dark] .notifTabBtn:hover{color:var(--ink,#edebe8);background:rgba(255,255,255,0.03)}
+:is(:root[data-theme=dark],:root[data-theme=halloween],:root[data-theme=cyberpunk]) .notifTabBtn:hover{color:var(--ink,#edebe8);background:rgba(255,255,255,0.04)}
 .notifTabBtn.active{color:var(--red,#ff5039);font-weight:700;border-bottom:3px solid var(--red,#ff5039);background:rgba(255,80,57,0.06)}
 .notifTabCountBadge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--red,#ff5039);color:#fff;font-size:10.5px;font-weight:700;line-height:1}
 
 /* Sub-bar: MARK ALL AS READ */
 .notifSubBar{display:flex;justify-content:flex-end;align-items:center;padding:7px 14px;background:var(--surface,#fff);border-bottom:1px solid var(--line,#e2ded6)}
-:root[data-theme=dark] .notifSubBar{background:var(--surface,#181716);border-bottom-color:var(--line,#2d2a27)}
+:is(:root[data-theme=dark],:root[data-theme=halloween],:root[data-theme=cyberpunk]) .notifSubBar{background:var(--surface,#181716);border-bottom-color:var(--line,#2d2a27)}
 .notifMarkAllBtn{background:transparent;border:0;color:var(--muted,#8c8880);font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;cursor:pointer;padding:3px 6px;border-radius:4px;transition:color .15s ease}
 .notifMarkAllBtn:hover:not(:disabled){color:var(--ink,#edebe8)}
 .notifMarkAllBtn:disabled{opacity:0.35;cursor:not-allowed}
@@ -129,7 +131,7 @@
 /* Item Body */
 .notifItemBody{flex:1 1 auto;min-width:0;font-size:13px;line-height:1.45}
 .notifActorName{font-weight:700;color:var(--ink,#edebe8);margin-right:3px}
-.notifActionText{color:var(--text-secondary,#b3ada6);word-break:break-word}
+.notifActionText{color:var(--muted,#6e6a62);word-break:break-word}
 .notifRankBadgeInline{display:inline-flex;vertical-align:middle;margin-left:4px}
 .notifItemMeta{font-size:11.5px;color:var(--muted,#8c8880);margin-top:4px}
 

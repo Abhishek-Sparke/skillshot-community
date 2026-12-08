@@ -5,9 +5,7 @@ import { requirePrincipal } from '../../../../lib/authz';
 import { reverseRelatedXp, reverseXp } from '../../../../lib/xp';
 
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  const user = await getChatGPTUser();
-  const sql = await getReadyDb();
+  const [{ id }, user, sql] = await Promise.all([params, getChatGPTUser(), getReadyDb()]);
   const rows = await sql.query(`
     SELECT p.id, p.user_id, p.title, p.description, p.tags, p.skills, p.category, p.capture_specs, p.created_at,p.image_width,p.image_height,
       u.display_name, u.username, u.email, u.role,u.avatar_url,u.creator_rank,

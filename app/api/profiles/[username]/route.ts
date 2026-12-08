@@ -7,9 +7,8 @@ import { calculateLevelProgress, calculateRankProgress } from '../../../../lib/c
 import { calculateAchievements } from '../../../../lib/achievements';
 
 export async function GET(_: Request, { params }: { params: Promise<{ username: string }> }) {
-  const { username } = await params;
-  const viewer = await getChatGPTUser();
-  const rows = await (await getReadyDb()).query(`
+  const [{ username }, viewer, sql] = await Promise.all([params, getChatGPTUser(), getReadyDb()]);
+  const rows = await sql.query(`
     SELECT u.id, u.email, u.display_name, u.username, u.bio, u.website, u.location,
       u.skills, u.social_links, u.avatar_url, u.banner_url, u.banner_type, u.role, u.creator_xp, u.created_at,
       (SELECT COUNT(*) FROM posts p WHERE p.user_id=u.id AND p.status='VISIBLE') AS post_count,
@@ -23,29 +22,34 @@ export async function GET(_: Request, { params }: { params: Promise<{ username: 
 
   if (!rows.length) return Response.json({ error: 'Creator not found' }, { status: 404 });
   const row = rows[0];
-  const featuredRows = await (await getReadyDb()).query(`
-    SELECT p.id, p.title, p.description, p.created_at,
-      (SELECT COUNT(*) FROM reactions r WHERE r.post_id=p.id) AS reaction_count,
-      (SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id) AS comment_count
-    FROM featured_posts fp JOIN posts p ON p.id=fp.post_id
-    WHERE fp.user_id=$1 AND p.status='VISIBLE' ORDER BY fp.position ASC LIMIT 3
-  `, [row.id]);
-  const collectionRows = await (await getReadyDb()).query(`
-    SELECT c.id, c.name, c.description, c.is_private,
-      (SELECT COUNT(*) FROM collection_posts cp JOIN posts p ON p.id=cp.post_id
-       WHERE cp.collection_id=c.id AND p.status='VISIBLE') AS post_count,
-      COALESCE(
-        c.cover_url,
-        (SELECT CASE WHEN lower(p.image_type) = 'image/gif' THEN '/api/images/' || p.id ELSE '/api/images/' || p.id || '?variant=thumbnail' END
-         FROM collection_posts cp JOIN posts p ON p.id=cp.post_id
-         WHERE cp.collection_id=c.id AND p.status='VISIBLE'
-         ORDER BY cp.position ASC, cp.created_at DESC LIMIT 1)
-      ) AS cover_url
-    FROM collections c
-    WHERE c.user_id=$1 ${viewer?.userId === row.id ? '' : 'AND c.is_private=false'}
-    ORDER BY c.is_featured DESC, c.position ASC, c.created_at DESC
-    LIMIT 4
-  `, [row.id]);
+  const [featuredRows, collectionRows, blockAndMessage] = await Promise.all([
+    sql.query(`
+      SELECT p.id, p.title, p.description, p.created_at,
+        (SELECT COUNT(*) FROM reactions r WHERE r.post_id=p.id) AS reaction_count,
+        (SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id) AS comment_count
+      FROM featured_posts fp JOIN posts p ON p.id=fp.post_id
+      WHERE fp.user_id=$1 AND p.status='VISIBLE' ORDER BY fp.position ASC LIMIT 3
+    `, [row.id]),
+    sql.query(`
+      SELECT c.id, c.name, c.description, c.is_private,
+        (SELECT COUNT(*) FROM collection_posts cp JOIN posts p ON p.id=cp.post_id
+         WHERE cp.collection_id=c.id AND p.status='VISIBLE') AS post_count,
+        COALESCE(
+          c.cover_url,
+          (SELECT CASE WHEN lower(p.image_type) = 'image/gif' THEN '/api/images/' || p.id ELSE '/api/images/' || p.id || '?variant=thumbnail' END
+           FROM collection_posts cp JOIN posts p ON p.id=cp.post_id
+           WHERE cp.collection_id=c.id AND p.status='VISIBLE'
+           ORDER BY cp.position ASC, cp.created_at DESC LIMIT 1)
+        ) AS cover_url
+      FROM collections c
+      WHERE c.user_id=$1 ${viewer?.userId === row.id ? '' : 'AND c.is_private=false'}
+      ORDER BY c.is_featured DESC, c.position ASC, c.created_at DESC
+      LIMIT 4
+    `, [row.id]),
+    viewer && viewer.userId !== row.id
+      ? Promise.all([isBlockBetween(viewer.userId, row.id), canUserMessage(viewer.userId, row.id)])
+      : Promise.resolve(null),
+  ]);
   const storedWebsite = String(row.website || '');
   let website = '';
   if (storedWebsite) {
@@ -77,19 +81,10 @@ export async function GET(_: Request, { params }: { params: Promise<{ username: 
     pinnedCount: featuredRows.length,
     xp,
   });
-  let canMessage = true;
-  let canMessageReason = '';
-  let isBlocked = false;
-  let isBlockedByThem = false;
-
-  if (viewer && viewer.userId !== row.id) {
-    const blocks = await isBlockBetween(viewer.userId, row.id);
-    isBlocked = blocks.isBlockedByYou;
-    isBlockedByThem = blocks.isBlockedByThem;
-    const msgCheck = await canUserMessage(viewer.userId, row.id);
-    canMessage = msgCheck.allowed;
-    canMessageReason = msgCheck.reason || '';
-  }
+  const canMessage = blockAndMessage ? blockAndMessage[1].allowed : true;
+  const canMessageReason = blockAndMessage ? (blockAndMessage[1].reason || '') : '';
+  const isBlocked = blockAndMessage ? blockAndMessage[0].isBlockedByYou : false;
+  const isBlockedByThem = blockAndMessage ? blockAndMessage[0].isBlockedByThem : false;
 
   return Response.json({ profile: {
     displayName: String(row.display_name),
